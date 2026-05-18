@@ -159,6 +159,11 @@ func parseInts(s string, min, max int) ([]int, error) {
 }
 
 func nextDateHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "метод не поддерживается", http.StatusMethodNotAllowed)
+		return
+	}
+
 	nowStr := r.FormValue("now")
 	dateStr := r.FormValue("date")
 	repeat := r.FormValue("repeat")
@@ -181,5 +186,7 @@ func nextDateHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Write([]byte(next))
+	if _, err = w.Write([]byte(next)); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
 }

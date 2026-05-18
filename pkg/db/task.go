@@ -26,29 +26,25 @@ func AddTask(task *Task) (int64, error) {
 }
 
 func Tasks(limit int, search string) ([]*Task, error) {
-	var (
-		rows *sql.Rows
-		err  error
-	)
+	var rows *sql.Rows
+	var err error
 
-	if search != "" {
-		if t, e := time.Parse("02.01.2006", search); e == nil {
-			date := t.Format(DateFormat)
-			rows, err = DB.Query(
-				`SELECT id, date, title, comment, repeat FROM scheduler WHERE date = ? ORDER BY date LIMIT ?`,
-				date, limit,
-			)
-		} else {
-			like := "%" + search + "%"
-			rows, err = DB.Query(
-				`SELECT id, date, title, comment, repeat FROM scheduler WHERE title LIKE ? OR comment LIKE ? ORDER BY date LIMIT ?`,
-				like, like, limit,
-			)
-		}
-	} else {
+	if search == "" {
 		rows, err = DB.Query(
 			`SELECT id, date, title, comment, repeat FROM scheduler ORDER BY date LIMIT ?`,
 			limit,
+		)
+	} else if t, e := time.Parse("02.01.2006", search); e == nil {
+		date := t.Format(DateFormat)
+		rows, err = DB.Query(
+			`SELECT id, date, title, comment, repeat FROM scheduler WHERE date = ? ORDER BY date LIMIT ?`,
+			date, limit,
+		)
+	} else {
+		like := "%" + search + "%"
+		rows, err = DB.Query(
+			`SELECT id, date, title, comment, repeat FROM scheduler WHERE title LIKE ? OR comment LIKE ? ORDER BY date LIMIT ?`,
+			like, like, limit,
 		)
 	}
 
@@ -65,7 +61,16 @@ func Tasks(limit int, search string) ([]*Task, error) {
 		}
 		tasks = append(tasks, t)
 	}
-	return tasks, rows.Err()
+
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+
+	if err = rows.Close(); err != nil {
+		return nil, err
+	}
+
+	return tasks, nil
 }
 
 func GetTask(id string) (*Task, error) {

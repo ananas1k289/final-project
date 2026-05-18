@@ -10,6 +10,7 @@ import (
 )
 
 var jwtSecret = []byte("todo-secret-key")
+var todoPassword = os.Getenv("TODO_PASSWORD")
 
 func signHandler(w http.ResponseWriter, r *http.Request) {
 	var req struct {
@@ -20,14 +21,13 @@ func signHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	pass := os.Getenv("TODO_PASSWORD")
-	if req.Password != pass {
+	if req.Password != todoPassword {
 		writeError(w, "неверный пароль")
 		return
 	}
 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
-		"password": hashPassword(pass),
+		"password": hashPassword(todoPassword),
 		"exp":      time.Now().Add(8 * time.Hour).Unix(),
 	})
 
@@ -50,8 +50,7 @@ func hashPassword(pass string) uint32 {
 
 func auth(next http.HandlerFunc) http.HandlerFunc {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		pass := os.Getenv("TODO_PASSWORD")
-		if len(pass) == 0 {
+		if len(todoPassword) == 0 {
 			next(w, r)
 			return
 		}
@@ -81,7 +80,7 @@ func auth(next http.HandlerFunc) http.HandlerFunc {
 		}
 
 		storedHash, ok := claims["password"].(float64)
-		if !ok || uint32(storedHash) != hashPassword(pass) {
+		if !ok || uint32(storedHash) != hashPassword(todoPassword) {
 			http.Error(w, "Authentification required", http.StatusUnauthorized)
 			return
 		}
